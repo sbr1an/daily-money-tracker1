@@ -64,11 +64,11 @@ button{border:0;border-radius:12px;padding:12px 15px;font:700 14px system-ui;cur
       <h1>Daily Money Tracker</h1>
       <p class="sub">Pantau kiriman uang setiap hari.</p>
     </div>
-    <span class="pill">● v4 Terpisah per bulan</span>
+    <span class="pill">● v5 Periode terpisah</span>
   </header>
 
   <div class="month-bar">
-    <label for="monthFilter">Periode Bulan (Tampilan & Target)</label>
+    <label for="monthFilter">Periode Bulan (Tampilan &amp; Target)</label>
     <input id="monthFilter" type="month">
   </div>
 
@@ -95,14 +95,14 @@ button{border:0;border-radius:12px;padding:12px 15px;font:700 14px system-ui;cur
     <div class="field"><label class="label" for="date">Tanggal catatan</label><input id="date" type="date"></div>
     <div class="field"><label class="label" for="amount">Nominal kiriman</label><div class="currency-input"><span>Rp</span><input id="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="Masukkan nominal"></div></div>
     <div class="status">
-      <div><strong id="statusText">Sudah diterima</strong><small id="statusHint">Mengurangi sisa target pada bulan sesuai tanggal catatan.</small></div>
+      <div><strong id="statusText">Sudah diterima</strong><small id="statusHint">Mengurangi sisa target pada Periode Bulan yang dipilih.</small></div>
       <label class="switch"><input id="sent" type="checkbox" checked><span>Sudah diterima</span></label>
     </div>
     <div class="field"><label class="label" for="note">Catatan (opsional)</label><input id="note" type="text" maxlength="120" placeholder="Contoh: transfer bank / DANA"></div>
     <button class="primary" id="save">Simpan catatan</button>
     <div class="actions">
       <button class="secondary" id="clearForm">Kosongkan form</button>
-      <button class="danger" id="deleteAllMonth">Hapus semua bulan ini</button>
+      <button class="danger" id="deleteAllMonth">Hapus semua periode ini</button>
     </div>
   </section>
 
@@ -113,12 +113,12 @@ button{border:0;border-radius:12px;padding:12px 15px;font:700 14px system-ui;cur
     </div>
     <div class="history-list" id="history"></div>
   </section>
-  <p class="foot">Setiap bulan punya hitungan Rp1.500.000 sendiri berdasarkan YYYY-MM pada tanggal catatan.</p>
+  <p class="foot">Target Rp1.500.000 dihitung per Periode Bulan yang dipilih, meski tanggal catat memakai hari ini.</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const KEY = 'daily-money-tracker-v4';
-const LEGACY_KEYS = ['daily-money-tracker-v3', 'daily-money-tracker-v2'];
+const KEY = 'daily-money-tracker-v5';
+const LEGACY_KEYS = ['daily-money-tracker-v4', 'daily-money-tracker-v3', 'daily-money-tracker-v2'];
 const MONTHLY_TARGET = 1500000;
 let records = [];
 let editingId = null;
@@ -126,6 +126,7 @@ let editingId = null;
 function today(){const d=new Date();const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,10)}
 function currentMonth(){return today().slice(0,7)}
 function monthOf(iso){return (iso||'').slice(0,7)}
+function periodOf(r){return r.period || monthOf(r.date)}
 function money(n){return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0)}
 function formatDateID(iso){const [y,m,d]=(iso||'').split('-');return (y&&m&&d)?`${d}/${m}/${y}`:iso}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -138,7 +139,11 @@ function load(){
       const raw = localStorage.getItem(k);
       if(raw){
         const parsed = JSON.parse(raw);
-        if(Array.isArray(parsed)){records = parsed; localStorage.setItem(KEY, JSON.stringify(records)); return;}
+        if(Array.isArray(parsed)){
+          records = parsed.map(r => ({...r, period: r.period || monthOf(r.date)}));
+          localStorage.setItem(KEY, JSON.stringify(records));
+          return;
+        }
       }
     }
   }catch(e){records = [];}
@@ -167,13 +172,14 @@ function startEdit(id){
   const r = records.find(x => x.id === id);
   if(!r) return;
   editingId = r.id;
+  $('monthFilter').value = periodOf(r);
   $('date').value = r.date;
   $('amount').value = new Intl.NumberFormat('id-ID').format(r.amount || 0);
   $('sent').checked = !!r.sent;
   $('note').value = r.note || '';
   $('formTitle').textContent = 'Edit catatan kiriman';
   $('save').textContent = 'Simpan perubahan';
-  $('editingText').textContent = `Edit ${formatDateID(r.date)} (${monthOf(r.date)})`;
+  $('editingText').textContent = `Edit ${formatDateID(r.date)} (Periode ${periodOf(r)})`;
   $('editingBanner').classList.add('show');
   updateStatus();
 }
@@ -181,7 +187,7 @@ function startEdit(id){
 function deleteEntry(id){
   const r = records.find(x => x.id === id);
   if(!r) return;
-  if(confirm(`Hapus catatan ${formatDateID(r.date)} sebesar ${money(r.amount)}?`)){
+  if(confirm(`Hapus catatan ${formatDateID(r.date)} (${periodOf(r)}) sebesar ${money(r.amount)}?`)){
     records = records.filter(x => x.id !== id);
     if(editingId === id) resetForm();
     persist();
@@ -190,7 +196,9 @@ function deleteEntry(id){
 
 function render(){
   const m = $('monthFilter').value || currentMonth();
-  const list = records.filter(r => monthOf(r.date) === m).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
+  const list = records
+    .filter(r => periodOf(r) === m)
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
   const received = list.filter(r=>!!r.sent).reduce((s,r)=>s+(Number(r.amount)||0),0);
   const pending = Math.max(0, MONTHLY_TARGET - received);
   $('received').textContent = money(received);
@@ -202,7 +210,7 @@ function render(){
   $('history').innerHTML = list.length ? list.map(r=>`
     <div class="entry">
       <div>
-        <div class="entry-date">${escapeHtml(formatDateID(r.date))} <small style="color:var(--muted)">[${escapeHtml(monthOf(r.date))}]</small></div>
+        <div class="entry-date">${escapeHtml(formatDateID(r.date))} <small style="color:var(--muted)">[Periode ${escapeHtml(periodOf(r))}]</small></div>
         <div class="entry-note">${escapeHtml(r.note||'Tanpa catatan')}</div>
         <div class="entry-actions">
           <button type="button" class="secondary btn-mini" onclick="startEdit('${escapeHtml(r.id)}')">Edit</button>
@@ -214,24 +222,24 @@ function render(){
         <span class="tag ${r.sent?'done':'pending'}">${r.sent?'Sudah diterima':'Belum diterima'}</span>
       </div>
     </div>
-  `).join('') : `<div class="empty">Belum ada catatan pada ${m}.</div>`;
+  `).join('') : `<div class="empty">Belum ada catatan pada periode ${m}.</div>`;
 }
 
 $('save').addEventListener('click', ()=>{
   const d = $('date').value;
+  const p = $('monthFilter').value || monthOf(d);
   const raw = $('amount').value.replace(/[^0-9]/g,'');
-  if(!d || !raw || Number(raw)<=0){alert('Pilih tanggal dan isi nominal yang valid.'); return;}
-  const payload = {date:d, amount:Number(raw), sent:$('sent').checked, note:$('note').value.trim()};
+  if(!d || !p || !raw || Number(raw)<=0){alert('Pilih periode, tanggal, dan isi nominal yang valid.'); return;}
+  const payload = {date:d, period:p, amount:Number(raw), sent:$('sent').checked, note:$('note').value.trim()};
   if(editingId){
     records = records.map(r => r.id === editingId ? {...r, ...payload} : r);
     editingId = null;
   }else{
     records.push({id:'rec-'+Date.now()+'-'+Math.random().toString(36).slice(2,6), ...payload, createdAt:Date.now()});
   }
-  $('monthFilter').value = monthOf(d);
   resetForm();
   persist();
-  alert(`Tersimpan di periode ${monthOf(d)}.`);
+  alert(`Tersimpan di periode ${p} (tanggal catat ${formatDateID(d)}).`);
 });
 
 $('monthFilter').addEventListener('change', ()=>{resetForm(); render();});
@@ -241,15 +249,15 @@ $('clearForm').addEventListener('click', resetForm);
 $('cancelEdit').addEventListener('click', resetForm);
 $('deleteAllMonth').addEventListener('click', ()=>{
   const m = $('monthFilter').value || currentMonth();
-  const cnt = records.filter(r=>monthOf(r.date)===m).length;
-  if(!cnt){alert('Tidak ada catatan di bulan ini.'); return;}
-  if(confirm(`Hapus semua ${cnt} catatan di ${m}?`)){records = records.filter(r=>monthOf(r.date)!==m); resetForm(); persist();}
+  const cnt = records.filter(r=>periodOf(r)===m).length;
+  if(!cnt){alert('Tidak ada catatan di periode ini.'); return;}
+  if(confirm(`Hapus semua ${cnt} catatan di periode ${m}?`)){records = records.filter(r=>periodOf(r)!==m); resetForm(); persist();}
 });
 $('export').addEventListener('click', ()=>{
   const m = $('monthFilter').value || currentMonth();
-  const list = records.filter(r=>monthOf(r.date)===m);
+  const list = records.filter(r=>periodOf(r)===m);
   if(!list.length){alert('Tidak ada data untuk diunduh.'); return;}
-  const rows = [['Tanggal','Nominal','Status','Catatan'], ...list.map(r=>[r.date,r.amount,r.sent?'Sudah diterima':'Belum diterima',r.note||''])];
+  const rows = [['Periode','Tanggal Catat','Nominal','Status','Catatan'], ...list.map(r=>[periodOf(r),r.date,r.amount,r.sent?'Sudah diterima':'Belum diterima',r.note||''])];
   const csv = rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
   const blob = new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`riwayat-${m}.csv`; a.click(); URL.revokeObjectURL(url);
