@@ -1,124 +1,268 @@
-const $ = id => document.getElementById(id);
-const KEY = 'daily-money-tracker-v3';
-const LEGACY_V2 = 'daily-money-tracker-v2';
-const LEGACY_V1 = 'daily-money-tracker-v1';
-const MONTHLY_TARGET = 1500000;
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>Daily Money Tracker</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#1a2940;--line:#293950;--text:#edf3fb;--muted:#9aabc0;--green:#36c98f;--yellow:#f4bd54;--red:#ff7777}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#111d30,#0b1220 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(100% - 28px,650px);margin:28px auto 50px}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+.eyebrow{color:var(--green);font-size:12px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.header h1{font-size:26px;line-height:1.15;margin:5px 0}
+.sub{color:var(--muted);margin:0}
+.pill{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:7px 11px;border-radius:99px;font-size:12px;white-space:nowrap}
+.month-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(18,29,46,.94);border:1px solid var(--line);border-radius:14px;padding:12px 15px;margin-bottom:14px}
+.month-bar label{font-size:13px;color:var(--muted);font-weight:600}
+.month-bar input[type=month]{background:#0d1726;border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--text);font:inherit;color-scheme:dark;outline:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.card,.section{background:rgba(18,29,46,.94);border:1px solid var(--line);border-radius:18px;padding:17px}
+.stat-label,.label{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}
+.stat{font-size:clamp(20px,5vw,26px);font-weight:800;letter-spacing:-.03em;overflow-wrap:anywhere}
+.stat-sub{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.green{color:var(--green)}.yellow{color:var(--yellow)}
+.target-progress{margin-top:10px;background:#0d1726;border-radius:99px;height:7px;overflow:hidden;border:1px solid var(--line)}
+.target-progress-bar{height:100%;background:var(--green);border-radius:99px;transition:width .25s ease}
+.section{margin-top:14px}.section h2{font-size:16px;margin:0 0 14px}
+.field{margin:12px 0}
+.field input{width:100%;background:#0d1726;border:1px solid var(--line);border-radius:11px;padding:13px;color:var(--text);font:inherit;outline:none}
+.currency-input{display:flex;align-items:center;background:#0d1726;border:1px solid var(--line);border-radius:11px;padding-left:13px;color:var(--muted);font-weight:750}
+.currency-input input{border:0;background:transparent;min-width:0}
+input[type=date]{color-scheme:dark}
+.status{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:14px}
+.switch{display:flex;align-items:center;gap:9px;cursor:pointer}.switch input{width:20px;height:20px;accent-color:var(--green)}
+button{border:0;border-radius:12px;padding:12px 15px;font:700 14px system-ui;cursor:pointer}
+.primary{width:100%;background:var(--green);color:#062216;margin-top:15px}
+.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.danger{background:transparent;border:1px solid #70404a;color:#ff9a9a}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1}
+.history-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.history-list{margin-top:12px}
+.empty{color:var(--muted);text-align:center;padding:22px 8px}
+.entry{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.entry:last-child{border-bottom:0}
+.entry-date{font-weight:700;font-size:14px}.entry-note{font-size:12px;color:var(--muted);margin-top:2px}
+.entry-actions{display:flex;gap:6px;margin-top:7px}.btn-mini{padding:4px 9px;font-size:11px;border-radius:7px;font-weight:650}
+.entry-right{text-align:right;flex-shrink:0}.amount{font-weight:750}
+.tag{display:inline-block;font-size:11px;border-radius:99px;padding:2px 8px;margin-top:4px}
+.tag.done{background:#123d32;color:#75e4b7}.tag.pending{background:#493719;color:#ffd27b}
+.editing-banner{display:none;background:#1e304c;border:1px solid var(--yellow);color:var(--yellow);border-radius:11px;padding:9px 12px;font-size:12px;margin-bottom:12px;justify-content:space-between;align-items:center;gap:8px}
+.editing-banner.show{display:flex}
+.foot{color:var(--muted);font-size:12px;text-align:center;margin:18px 8px 0}
+</style>
+</head>
+<body>
+<main>
+  <header class="header">
+    <div>
+      <div class="eyebrow">Catatan keuangan pribadi</div>
+      <h1>Daily Money Tracker</h1>
+      <p class="sub">Pantau kiriman uang setiap hari.</p>
+    </div>
+    <span class="pill">● v4 Terpisah per bulan</span>
+  </header>
 
+  <div class="month-bar">
+    <label for="monthFilter">Periode Bulan (Tampilan & Target)</label>
+    <input id="monthFilter" type="month">
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <span class="stat-label">Total sudah diterima</span>
+      <div class="stat green" id="received">Rp0</div>
+      <span class="stat-sub" id="targetSub">Target bulanan: Rp1.500.000</span>
+      <div class="target-progress"><div class="target-progress-bar" id="progressBar" style="width:0%"></div></div>
+    </section>
+    <section class="card">
+      <span class="stat-label">Total belum diterima</span>
+      <div class="stat yellow" id="pending">Rp1.500.000</div>
+      <span class="stat-sub" id="pendingSub">Sisa dari target Rp1.500.000/bulan</span>
+    </section>
+  </div>
+
+  <section class="section">
+    <h2 id="formTitle">Tambah catatan kiriman</h2>
+    <div class="editing-banner" id="editingBanner">
+      <span id="editingText">Sedang mengedit catatan</span>
+      <button type="button" class="secondary btn-mini" id="cancelEdit">Batal edit</button>
+    </div>
+    <div class="field"><label class="label" for="date">Tanggal catatan</label><input id="date" type="date"></div>
+    <div class="field"><label class="label" for="amount">Nominal kiriman</label><div class="currency-input"><span>Rp</span><input id="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="Masukkan nominal"></div></div>
+    <div class="status">
+      <div><strong id="statusText">Sudah diterima</strong><small id="statusHint">Mengurangi sisa target pada bulan sesuai tanggal catatan.</small></div>
+      <label class="switch"><input id="sent" type="checkbox" checked><span>Sudah diterima</span></label>
+    </div>
+    <div class="field"><label class="label" for="note">Catatan (opsional)</label><input id="note" type="text" maxlength="120" placeholder="Contoh: transfer bank / DANA"></div>
+    <button class="primary" id="save">Simpan catatan</button>
+    <div class="actions">
+      <button class="secondary" id="clearForm">Kosongkan form</button>
+      <button class="danger" id="deleteAllMonth">Hapus semua bulan ini</button>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="history-head">
+      <h2 id="historyTitle">Riwayat kiriman</h2>
+      <button class="secondary" id="export">Unduh CSV</button>
+    </div>
+    <div class="history-list" id="history"></div>
+  </section>
+  <p class="foot">Setiap bulan punya hitungan Rp1.500.000 sendiri berdasarkan YYYY-MM pada tanggal catatan.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'daily-money-tracker-v4';
+const LEGACY_KEYS = ['daily-money-tracker-v3', 'daily-money-tracker-v2'];
+const MONTHLY_TARGET = 1500000;
 let records = [];
 let editingId = null;
 
-function today() {
-  const d = new Date();
-  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
+function today(){const d=new Date();const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,10)}
+function currentMonth(){return today().slice(0,7)}
+function monthOf(iso){return (iso||'').slice(0,7)}
+function money(n){return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0)}
+function formatDateID(iso){const [y,m,d]=(iso||'').split('-');return (y&&m&&d)?`${d}/${m}/${y}`:iso}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-function currentMonth() {
-  return today().slice(0, 7);
-}
-
-function money(n) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0
-  }).format(n || 0);
-}
-
-function formatDateID(iso) {
-  const [y, m, d] = (iso || '').split('-');
-  return (y && m && d) ? `${d}/${m}/${y}` : iso;
-}
-
-function load() {
-  try {
-    const rawV3 = localStorage.getItem(KEY);
-    if (rawV3) {
-      const parsed = JSON.parse(rawV3);
-      records = Array.isArray(parsed) ? parsed : [];
-      return;
+function load(){
+  try{
+    const cur = localStorage.getItem(KEY);
+    if(cur){records = JSON.parse(cur) || []; return;}
+    for(const k of LEGACY_KEYS){
+      const raw = localStorage.getItem(k);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(Array.isArray(parsed)){records = parsed; localStorage.setItem(KEY, JSON.stringify(records)); return;}
+      }
     }
-    const rawV2 = localStorage.getItem(LEGACY_V2);
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2);
-      records = Array.isArray(parsed) ? parsed : [];
-      localStorage.setItem(KEY, JSON.stringify(records));
-      return;
-    }
-    const rawV1 = localStorage.getItem(LEGACY_V1);
-    if (rawV1) {
-      const oldObj = JSON.parse(rawV1) || {};
-      records = Object.keys(oldObj).map((d, idx) => ({
-        id: 'mig-' + Date.now() + '-' + idx,
-        date: d,
-        amount: Number(oldObj[d].amount) || 0,
-        sent: !!oldObj[d].sent,
-        note: oldObj[d].note || '',
-        createdAt: Date.now() + idx
-      }));
-      localStorage.setItem(KEY, JSON.stringify(records));
-    }
-  } catch (e) {
-    records = [];
+  }catch(e){records = [];}
+}
+
+function persist(){localStorage.setItem(KEY, JSON.stringify(records)); render();}
+
+function updateStatus(){
+  const ok = $('sent').checked;
+  $('statusText').textContent = ok ? 'Sudah diterima' : 'Belum diterima';
+  $('statusText').style.color = ok ? 'var(--green)' : 'var(--yellow)';
+}
+
+function resetForm(){
+  editingId = null;
+  $('amount').value = '';
+  $('sent').checked = true;
+  $('note').value = '';
+  $('formTitle').textContent = 'Tambah catatan kiriman';
+  $('save').textContent = 'Simpan catatan';
+  $('editingBanner').classList.remove('show');
+  updateStatus();
+}
+
+function startEdit(id){
+  const r = records.find(x => x.id === id);
+  if(!r) return;
+  editingId = r.id;
+  $('date').value = r.date;
+  $('amount').value = new Intl.NumberFormat('id-ID').format(r.amount || 0);
+  $('sent').checked = !!r.sent;
+  $('note').value = r.note || '';
+  $('formTitle').textContent = 'Edit catatan kiriman';
+  $('save').textContent = 'Simpan perubahan';
+  $('editingText').textContent = `Edit ${formatDateID(r.date)} (${monthOf(r.date)})`;
+  $('editingBanner').classList.add('show');
+  updateStatus();
+}
+
+function deleteEntry(id){
+  const r = records.find(x => x.id === id);
+  if(!r) return;
+  if(confirm(`Hapus catatan ${formatDateID(r.date)} sebesar ${money(r.amount)}?`)){
+    records = records.filter(x => x.id !== id);
+    if(editingId === id) resetForm();
+    persist();
   }
 }
 
-function persist() {
-  localStorage.setItem(KEY, JSON.stringify(records));
-  render();
-}
-
-function getMonthKey(iso) {
-  return (iso || '').slice(0, 7);
-}
-
-function render() {
-  const selectedMonth = $('monthFilter').value || currentMonth();
-
-  // Filter ketat hanya catatan milik bulan yang sedang dipilih
-  const monthRecords = records
-    .filter(r => getMonthKey(r.date) === selectedMonth)
-    .sort((a, b) => {
-      if (a.date !== b.date) return b.date.localeCompare(a.date);
-      return (b.createdAt || 0) - (a.createdAt || 0);
-    });
-
-  // Hitung total diterima khusus pada bulan terpilih saja
-  const totalReceived = monthRecords
-    .filter(r => !!r.sent)
-    .reduce((s, r) => s + (Number(r.amount) || 0), 0);
-
-  // Sisa belum diterima dihitung mandiri per bulan (default Rp1.500.000)
-  const remaining = Math.max(0, MONTHLY_TARGET - totalReceived);
-  const progressPct = Math.min(100, (totalReceived / MONTHLY_TARGET) * 100);
-
-  $('received').textContent = money(totalReceived);
-  $('pending').textContent = money(remaining);
-  $('pending').className = 'stat ' + (remaining === 0 ? 'green' : 'yellow');
-  $('progressBar').style.width = `${progressPct.toFixed(1)}%`;
-
-  $('pendingSub').textContent = totalReceived >= MONTHLY_TARGET
-    ? `Target ${selectedMonth} lunas! Lebih ${money(totalReceived - MONTHLY_TARGET)}`
-    : `Sisa dari target ${money(MONTHLY_TARGET)} (${selectedMonth})`;
-
-  $('historyTitle').textContent = `Riwayat kiriman ${selectedMonth} (${monthRecords.length})`;
-
-  $('history').innerHTML = monthRecords.length
-    ? monthRecords.map(r => `
-      <div class="entry">
-        <div>
-          <div class="entry-date">${escapeHtml(formatDateID(r.date))} <span style="font-size:11px;color:var(--muted)">(${escapeHtml(getMonthKey(r.date))})</span></div>
-          <div class="entry-note">${escapeHtml(r.note || 'Tanpa catatan')}</div>
-          <div class="entry-actions">
-            <button type="button" class="secondary btn-mini" onclick="startEdit('${escapeHtml(r.id)}')">Edit</button>
-            <button type="button" class="danger btn-mini" onclick="deleteEntry('${escapeHtml(r.id)}')">Hapus</button>
-          </div>
-        </div>
-        <div class="entry-right">
-          <div class="amount">${money(Number(r.amount) || 0)}</div>
-          <span class="tag ${r.sent ? 'done' : 'pending'}">${r.sent ? 'Sudah diterima' : 'Belum diterima'}</span>
+function render(){
+  const m = $('monthFilter').value || currentMonth();
+  const list = records.filter(r => monthOf(r.date) === m).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
+  const received = list.filter(r=>!!r.sent).reduce((s,r)=>s+(Number(r.amount)||0),0);
+  const pending = Math.max(0, MONTHLY_TARGET - received);
+  $('received').textContent = money(received);
+  $('pending').textContent = money(pending);
+  $('pending').className = 'stat ' + (pending === 0 ? 'green' : 'yellow');
+  $('progressBar').style.width = `${Math.min(100,(received/MONTHLY_TARGET)*100).toFixed(1)}%`;
+  $('pendingSub').textContent = `Periode ${m} • Sisa dari Rp1.500.000`;
+  $('historyTitle').textContent = `Riwayat ${m} (${list.length})`;
+  $('history').innerHTML = list.length ? list.map(r=>`
+    <div class="entry">
+      <div>
+        <div class="entry-date">${escapeHtml(formatDateID(r.date))} <small style="color:var(--muted)">[${escapeHtml(monthOf(r.date))}]</small></div>
+        <div class="entry-note">${escapeHtml(r.note||'Tanpa catatan')}</div>
+        <div class="entry-actions">
+          <button type="button" class="secondary btn-mini" onclick="startEdit('${escapeHtml(r.id)}')">Edit</button>
+          <button type="button" class="danger btn-mini" onclick="deleteEntry('${escapeHtml(r.id)}')">Hapus</button>
         </div>
       </div>
-    `).join('')
-    : `<div class="empty">Belum ada riwayat pada ${selectedMonth}.</div>`;
+      <div class="entry-right">
+        <div class="amount">${money(r.amount)}</div>
+        <span class="tag ${r.sent?'done':'pending'}">${r.sent?'Sudah diterima':'Belum diterima'}</span>
+      </div>
+    </div>
+  `).join('') : `<div class="empty">Belum ada catatan pada ${m}.</div>`;
 }
+
+$('save').addEventListener('click', ()=>{
+  const d = $('date').value;
+  const raw = $('amount').value.replace(/[^0-9]/g,'');
+  if(!d || !raw || Number(raw)<=0){alert('Pilih tanggal dan isi nominal yang valid.'); return;}
+  const payload = {date:d, amount:Number(raw), sent:$('sent').checked, note:$('note').value.trim()};
+  if(editingId){
+    records = records.map(r => r.id === editingId ? {...r, ...payload} : r);
+    editingId = null;
+  }else{
+    records.push({id:'rec-'+Date.now()+'-'+Math.random().toString(36).slice(2,6), ...payload, createdAt:Date.now()});
+  }
+  $('monthFilter').value = monthOf(d);
+  resetForm();
+  persist();
+  alert(`Tersimpan di periode ${monthOf(d)}.`);
+});
+
+$('monthFilter').addEventListener('change', ()=>{resetForm(); render();});
+$('sent').addEventListener('change', updateStatus);
+$('amount').addEventListener('input', ()=>{const dig=$('amount').value.replace(/[^0-9]/g,''); $('amount').value=dig?new Intl.NumberFormat('id-ID').format(Number(dig)):'';});
+$('clearForm').addEventListener('click', resetForm);
+$('cancelEdit').addEventListener('click', resetForm);
+$('deleteAllMonth').addEventListener('click', ()=>{
+  const m = $('monthFilter').value || currentMonth();
+  const cnt = records.filter(r=>monthOf(r.date)===m).length;
+  if(!cnt){alert('Tidak ada catatan di bulan ini.'); return;}
+  if(confirm(`Hapus semua ${cnt} catatan di ${m}?`)){records = records.filter(r=>monthOf(r.date)!==m); resetForm(); persist();}
+});
+$('export').addEventListener('click', ()=>{
+  const m = $('monthFilter').value || currentMonth();
+  const list = records.filter(r=>monthOf(r.date)===m);
+  if(!list.length){alert('Tidak ada data untuk diunduh.'); return;}
+  const rows = [['Tanggal','Nominal','Status','Catatan'], ...list.map(r=>[r.date,r.amount,r.sent?'Sudah diterima':'Belum diterima',r.note||''])];
+  const csv = rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=`riwayat-${m}.csv`; a.click(); URL.revokeObjectURL(url);
+});
+
+load();
+$('date').value = today();
+$('monthFilter').value = currentMonth();
+updateStatus();
+render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load', ()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
