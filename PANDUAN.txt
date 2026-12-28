@@ -1,0 +1,21 @@
+DAILY MONEY TRACKER — PWA
+
+Isi folder:
+- index.html: aplikasi
+- manifest.webmanifest: identitas aplikasi untuk pemasangan
+- sw.js: cache offline
+- icon-192.png dan icon-512.png: ikon aplikasi
+
+PENTING:
+Agar bisa dipasang sebagai aplikasi (Add to Home Screen) dan service worker/offline berfungsi,
+file harus di-host di alamat HTTPS. Membuka index.html langsung dari File Manager tetap bisa
+dipakai sebagai halaman lokal, tetapi tidak dapat dipasang sebagai PWA penuh.
+
+Cara termudah dari HP:
+1. Upload seluruh isi folder ini ke layanan hosting statis HTTPS seperti Netlify Drop atau GitHub Pages.
+2. Buka alamat HTTPS hasil hosting di Chrome Android.
+3. Pilih menu ⋮ > Install app / Tambahkan ke layar utama.
+4. Setelah pertama kali dibuka saat online, aplikasi bisa dibuka offline dari ikon.
+
+Data transaksi disimpan di localStorage browser/perangkat. Jangan hapus data situs/browser.
+Gunakan tombol Unduh CSV di aplikasi untuk mencadangkan riwayat.
